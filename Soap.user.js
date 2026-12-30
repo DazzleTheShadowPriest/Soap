@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Soap — расширенный кастомайзер Bubble
 // @namespace    thedoctorcrow/soap
-// @version      1.1.1
+// @version      1.1.2
 // @updateURL    https://raw.githubusercontent.com/DazzleTheShadowPriest/Soap/main/Soap.user.js
 // @downloadURL  https://raw.githubusercontent.com/DazzleTheShadowPriest/Soap/main/Soap.user.js
 // @description  Soap она же Мыльница, более расширенный кастомайзер под соц.сеть Bubble. Неограниченные цвета, прозрачность, смена иконок, сохранение своих тем в 5 ячейках, экспорт и импорт, а также поддержка css для более замороченной кастомизации.
@@ -19,7 +19,7 @@
 (() => {
 'use strict';
 /* Soap theme engine. Pure ES module: no DOM, userscript API or network calls. */
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 const SLOT_COUNT = 5;
 const MAX_ASSET_BYTES = 4 * 1024 * 1024;
 const MAX_CSS_CHARS = 200000;
@@ -500,7 +500,7 @@ function captureSnapshot() {
   body.querySelectorAll(`#${UI_ID}, script, iframe, object, embed, audio, video, [data-soap-injected]`).forEach(node => node.remove());
   body.querySelectorAll('*').forEach(node => {
     for (const attribute of Array.from(node.attributes)) if (/^on/i.test(attribute.name)) node.removeAttribute(attribute.name);
-    for (const name of ['data-soap-window','data-soap-pinned','data-soap-hidden','data-soap-sized','data-soap-maximized','data-soap-interacting']) node.removeAttribute(name);
+    for (const name of ['data-soap-window','data-soap-section','data-soap-pinned','data-soap-hidden','data-soap-sized','data-soap-maximized','data-soap-interacting']) node.removeAttribute(name);
     for (const name of ['--soap-win-x','--soap-win-y','--soap-win-w','--soap-win-h','--soap-win-z']) node.style.removeProperty(name);
     node.removeAttribute('autofocus'); node.setAttribute('tabindex', '-1'); if (node.tagName === 'IMG') node.setAttribute('loading', 'eager');
   });
@@ -528,7 +528,7 @@ function updatePreview(theme) {
     const node=doc.querySelector(selector); if (!node) continue;
     if (floating) {
       node.dataset.soapWindow=key;
-      if (!node.querySelector(':scope > .soap-window-chrome')) node.prepend(windowMakeChrome(doc,title));
+      if (!node.querySelector(':scope > .soap-window-chrome')) node.prepend(windowMakeChrome(doc,key === 'feed' ? windowSection(snapshot?.path || location.pathname).title : title));
     } else { node.removeAttribute('data-soap-window'); node.querySelector(':scope > .soap-window-chrome')?.remove(); }
   }
   const previewComposer=doc.querySelector('#main > .composer');
@@ -699,7 +699,8 @@ function mount() {
 /* Optional window controls for CSS themes. No bundled theme or visual preset. */
 const windowEntries = new Map();
 const windowStateKey = 'soap.windows.layout.v2';
-let windowStates = record(load(windowStateKey, {})), windowStack = 20, windowFrame = 0, windowDock;
+let windowStates = record(load(windowStateKey, {})), windowStack = 20, windowFrame = 0, windowDock, windowActiveSection = null, windowDockDrag = null;
+const windowDockClickSuppression = new Map();
 const windowDefinitions = [
   ['feed', '#main', 'Лента / страница', true, 340],
   ['navigation', '.left-nav', 'Навигация', false, 210],
@@ -722,12 +723,27 @@ const WINDOW_BASE_CSS = `
 [data-soap-hidden] > :not([data-soap-window]) { visibility:hidden!important; pointer-events:none!important; }
 .soap-window-dock { position:fixed; z-index:85; right:12px; bottom:12px; display:flex; flex-wrap:wrap; justify-content:flex-end; max-width:calc(100vw - 24px); gap:5px; }
 `;
+/* Each route uses its own main-window state, even when React reuses #main. */
+function windowSection(pathname = location.pathname) {
+  const path = String(pathname).split(/[?#]/)[0];
+  const first = path.split('/').filter(Boolean)[0] || '';
+  if (!first || ['explore','feed'].includes(first)) return {id:'feed',title:'Лента'};
+  if (['u','profile'].includes(first)) return {id:'profile',title:'Профиль'};
+  if (first === 'messages') return {id:'messages',title:'Сообщения'};
+  if (first === 'friends') return {id:'friends',title:'Друзья'};
+  if (['communities','groups'].includes(first)) return {id:'groups',title:'Группы'};
+  if (first === 'music') return {id:'music',title:'Музыка'};
+  if (first === 'notifications') return {id:'notifications',title:'Уведомления'};
+  if (first === 'settings') return {id:'settings',title:'Настройки'};
+  return {id:'other:'+first,title:({search:'Поиск',c:'Сообщество',post:'Запись',posts:'Запись',games:'Игры',about:'О проекте',rules:'Правила',admin:'Управление',moderation:'Модерация'})[first] || 'Страница'};
+}
+function windowFloatY(entry) { return parseFloat(getComputedStyle(entry.node).getPropertyValue('--soap-float-y')) || 0; }
 function windowRequested(doc = document, theme = currentTheme()) {
   const home = doc.querySelector('.aero-home');
   return !!(theme.enabled && theme.css.enabled && home && doc.defaultView?.getComputedStyle(home).getPropertyValue('--soap-window-mode').trim() === 'floating');
 }
 function windowSave() { persist(windowStateKey, windowStates).catch(() => message('Не удалось сохранить расположение окон.', true)); }
-function windowState(entry) { const state=record(windowStates[entry.key]); windowStates[entry.key]=state; return state; }
+function windowState(entry) { const key=entry.storageKey || entry.key; const state=record(windowStates[key]); windowStates[key]=state; return state; }
 function windowMakeChrome(doc, title) {
   const chrome = doc.createElement('div'); chrome.className = 'soap-window-chrome'; chrome.dataset.soapInjected = 'true';
   const drag = doc.createElement('span'); drag.className = 'soap-window-drag'; drag.textContent = title;
@@ -775,7 +791,7 @@ function windowPlace(entry, x, y, resizing = false) {
   if (entry.relative) {
     state.x = (Number.isFinite(state.x) ? state.x : 0) + px - rect.left;
     state.y = (Number.isFinite(state.y) ? state.y : 0) + py - rect.top;
-  } else { state.x = px; state.y = py; }
+  } else { state.x = px; state.y = py - windowFloatY(entry); }
   windowRender(entry); if (!resizing) windowSchedule();
 }
 function windowMaximize(entry, value = !windowState(entry).maximized) {
@@ -783,7 +799,7 @@ function windowMaximize(entry, value = !windowState(entry).maximized) {
   if (value) {
     const rect = entry.node.getBoundingClientRect();
     entry.maxPoint = { x:entry.relative ? (state.x || 0) + 12 - rect.left : 12,
-      y:entry.relative ? (state.y || 0) : 12, width:innerWidth - 24, height:innerHeight - 70 };
+      y:entry.relative ? (state.y || 0) : 12 - windowFloatY(entry), width:innerWidth - 24, height:innerHeight - 70 };
   }
   windowRender(entry); windowRaise(entry); windowSave(); windowSchedule();
 }
@@ -791,15 +807,19 @@ function windowHide(entry, hidden = true) {
   windowState(entry).hidden = hidden; windowRender(entry); windowRenderDock(); windowSave(); windowSchedule();
   if (!hidden) { windowRaise(entry); entry.chrome.querySelector('.soap-window-drag').focus({preventScroll:true}); }
 }
-function windowCreate(definition, node) {
-  const [key,,title,relative,minWidth] = definition;
+function windowCreate(definition, node, section) {
+  const [key,,baseTitle,relative,minWidth] = definition;
+  const title = key === 'feed' ? section.title : baseTitle;
+  const storageKey = key === 'feed' ? 'page:'+section.id : key;
+  if (key === 'feed' && section.id === 'feed' && !windowStates[storageKey] && windowStates.feed) windowStates[storageKey]={...record(windowStates.feed)};
   const chrome = windowMakeChrome(document, title), resize = document.createElement('div');
   resize.className = 'soap-window-resize'; resize.dataset.soapInjected = 'true'; resize.tabIndex = 0;
-  resize.setAttribute('role', 'separator'); resize.setAttribute('aria-label', relative ? 'Изменить ширину ленты' : `Изменить размер: ${title}`);
-  resize.setAttribute('aria-orientation','vertical'); resize.title = relative ? 'Ширина ленты · стрелки ← →' : 'Потяни, чтобы изменить размер · стрелки';
+  resize.setAttribute('role', 'separator'); resize.setAttribute('aria-label', relative ? `Изменить ширину: ${title}` : `Изменить размер: ${title}`);
+  resize.setAttribute('aria-orientation','vertical'); resize.title = relative ? `Ширина: ${title} · стрелки ← →` : 'Потяни, чтобы изменить размер · стрелки';
   node.querySelectorAll(':scope > .soap-window-chrome, :scope > .soap-window-resize').forEach(n => n.remove());
   node.prepend(chrome); node.append(resize); node.dataset.soapWindow = key;
-  const entry = {key,node,chrome,resize,title,relative:!!relative,minWidth,gesture:null,maxPoint:null}; windowEntries.set(key,entry);
+  if (key === 'feed') node.dataset.soapSection=section.id;
+  const entry = {key,storageKey,node,chrome,resize,title,relative:!!relative,minWidth,gesture:null,maxPoint:null}; windowEntries.set(key,entry);
   node.style.setProperty('--soap-float-delay', `${-windowEntries.size * 0.8}s`);
   const drag = chrome.querySelector('.soap-window-drag');
   const down = (event, sizing) => {
@@ -847,25 +867,27 @@ function windowSize(entry, width, height) {
 function windowRemove(entry) {
   windowResizeObserver?.unobserve(entry.node); entry.node.removeEventListener('pointerdown',entry.focus);
   entry.chrome.remove(); entry.resize.remove();
-  for (const attr of ['data-soap-window','data-soap-pinned','data-soap-hidden','data-soap-maximized','data-soap-sized','data-soap-interacting']) entry.node.removeAttribute(attr);
+  for (const attr of ['data-soap-window','data-soap-section','data-soap-pinned','data-soap-hidden','data-soap-maximized','data-soap-sized','data-soap-interacting']) entry.node.removeAttribute(attr);
   for (const name of ['--soap-win-x','--soap-win-y','--soap-win-w','--soap-win-h','--soap-win-z','--soap-float-delay']) entry.node.style.removeProperty(name);
   windowEntries.delete(entry.key);
 }
 function windowReset() {
-  windowStates = {}; windowSave();
+  windowStates = {}; windowDockDrag=null; windowDockClickSuppression.clear();
+  if (windowDock) delete windowDock.dataset.signature; windowSave();
   for (const entry of windowEntries.values()) { entry.maxPoint=null; windowRender(entry); }
   scrollTo({top:0,behavior:'instant'}); windowRenderDock(); windowSchedule();
 }
 function windowRenderDock() {
   if (!windowDock) return;
-  const signature=[...windowEntries.values()].map(e=>`${e.key}:${!!windowState(e).hidden}`).join('|');
+  const signature=[...windowEntries.values()].map(e=>`${e.storageKey}:${!!windowState(e).hidden}`).join('|');
   if (windowDock.dataset.signature===signature) return;
   windowDock.dataset.signature=signature; windowDock.replaceChildren();
   for (const entry of windowEntries.values()) if (windowState(entry).hidden) {
     const b = document.createElement('button'); b.type='button'; b.textContent = entry.title; b.title=`Восстановить: ${entry.title}`;
-    b.setAttribute('aria-label',b.title); b.onclick=()=>{const current=windowEntries.get(entry.key);if(current)windowHide(current,false);}; windowDock.append(b);
+    b.setAttribute('aria-label',b.title); windowDock.append(b);
+    windowBindDockButton(b,entry.storageKey,()=>{const current=windowEntries.get(entry.key);if(current?.storageKey===entry.storageKey)windowHide(current,false);});
   }
-  const reset = document.createElement('button'); reset.type='button'; reset.textContent='Вернуть окна'; reset.onclick=windowReset; windowDock.append(reset);
+  const reset = document.createElement('button'); reset.type='button'; reset.textContent='Вернуть окна'; windowDock.append(reset); windowBindDockButton(reset,'reset',windowReset);
 }
 function windowLayout() {
   const composer = windowEntries.get('composer'), home = document.querySelector('.aero-home');
@@ -887,20 +909,24 @@ function windowSync() {
     windowDock?.remove(); windowDock=null;
     document.querySelector('.aero-home')?.style.removeProperty('--soap-composer-height'); return;
   }
+  const section=windowSection(), changed=windowActiveSection!==null && windowActiveSection!==section.id;
+  windowActiveSection=section.id;
   for (const def of windowDefinitions) {
     const node=document.querySelector(def[1]), entry=windowEntries.get(def[0]);
-    if (entry && entry.node !== node) windowRemove(entry);
-    if (node && !windowEntries.has(def[0])) windowCreate(def,node);
+    if (entry && (entry.node !== node || def[0]==='feed' && entry.storageKey!=='page:'+section.id)) windowRemove(entry);
+    if (node && !windowEntries.has(def[0])) windowCreate(def,node,section);
     else if (node) {
       const current=windowEntries.get(def[0]);
       if (current.chrome.parentNode!==node) node.prepend(current.chrome);
       if (current.resize.parentNode!==node) node.append(current.resize);
     }
   }
+  if (changed) { const page=windowEntries.get('feed'); if(page && windowState(page).hidden){windowState(page).hidden=false;windowRender(page);windowSave();} }
   if (!windowDock) { windowDock=document.createElement('div'); windowDock.className='soap-window-dock'; windowDock.dataset.soapInjected='true'; windowDock.setAttribute('aria-label','Свёрнутые окна');document.body.append(windowDock); }
   windowRenderDock(); windowLayout();
 }
 window.addEventListener('pointermove',event=>{
+  windowMoveDockButton(event);
   for (const entry of windowEntries.values()) {
     const g=entry.gesture; if (!g || g.id!==event.pointerId) continue;
     if (g.kind==='resize') windowSize(entry,g.width+event.clientX-g.x,g.height+event.clientY-g.y);
@@ -908,6 +934,7 @@ window.addEventListener('pointermove',event=>{
   }
 },{capture:true});
 function windowFinish(event) {
+  windowFinishDockButton(event);
   for (const entry of windowEntries.values()) if (entry.gesture && (!event || event.type==='blur' || event.pointerId===entry.gesture.id)) {
     entry.gesture=null; entry.node.removeAttribute('data-soap-interacting'); windowSave();
   }
@@ -915,6 +942,7 @@ function windowFinish(event) {
 window.addEventListener('pointerup',windowFinish,{capture:true}); window.addEventListener('pointercancel',windowFinish,{capture:true}); window.addEventListener('blur',windowFinish);
 window.addEventListener('resize',()=>{
   windowSync();
+  windowDock?.querySelectorAll('[data-soap-dock-key]').forEach(button=>windowApplyDockPosition(button,button.dataset.soapDockKey));
   for (const entry of windowEntries.values()) {
     const state=windowState(entry); if (state.hidden) continue;
     if (state.maximized) { windowMaximize(entry,true); continue; }
@@ -924,6 +952,61 @@ window.addEventListener('resize',()=>{
     windowRender(entry);
   }
 });
+
+/* Minimized-window buttons can be positioned independently. */
+function windowDockPoints() {
+  const points=record(windowStates._dockButtons); windowStates._dockButtons=points; return points;
+}
+function windowApplyDockPosition(button,key,point=windowDockPoints()[key]) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+    for (const name of ['position','left','top','right','bottom']) button.style.removeProperty(name); return;
+  }
+  const r=button.getBoundingClientRect();
+  const x=Math.max(8,Math.min(innerWidth-r.width-8,point.x));
+  const y=Math.max(8,Math.min(innerHeight-r.height-8,point.y));
+  Object.assign(button.style,{position:'fixed',left:`${x}px`,top:`${y}px`,right:'auto',bottom:'auto'});
+  windowDockPoints()[key]={x,y};
+}
+function windowBindDockButton(button,key,activate) {
+  button.dataset.soapDockKey=key;
+  button.style.touchAction='none'; button.style.userSelect='none';
+  button.title+=' · Перетащи, чтобы переместить; стрелки — шаг 5 px';
+  windowApplyDockPosition(button,key);
+  button.addEventListener('pointerdown',event=>{
+    if(event.button!==0) return;
+    event.preventDefault(); event.stopPropagation();
+    const r=button.getBoundingClientRect();
+    windowDockDrag={key,button,id:event.pointerId,x:event.clientX,y:event.clientY,left:r.left,top:r.top,moved:false};
+    try { button.setPointerCapture(event.pointerId); } catch {}
+  });
+  button.addEventListener('click',event=>{
+    if(Date.now()<(windowDockClickSuppression.get(key)||0)) {event.preventDefault();event.stopPropagation();return;}
+    activate();
+  });
+  button.addEventListener('keydown',event=>{
+    const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+    if(!delta)return;event.preventDefault();
+    const r=button.getBoundingClientRect(),step=event.shiftKey?20:5;
+    windowApplyDockPosition(button,key,{x:r.left+delta[0]*step,y:r.top+delta[1]*step});windowSave();
+  });
+}
+function windowMoveDockButton(event) {
+  const g=windowDockDrag;if(!g||g.id!==event.pointerId)return;
+  const dx=event.clientX-g.x,dy=event.clientY-g.y;
+  if(!g.moved && Math.hypot(dx,dy)<4)return;
+  g.moved=true;event.preventDefault();
+  const button=g.button.isConnected?g.button:[...(windowDock?.querySelectorAll('[data-soap-dock-key]')||[])].find(b=>b.dataset.soapDockKey===g.key);
+  if(!button)return;
+  button.setAttribute('data-soap-dock-dragging','');
+  windowApplyDockPosition(button,g.key,{x:g.left+dx,y:g.top+dy});
+}
+function windowFinishDockButton(event) {
+  const g=windowDockDrag;
+  if(!g || event && event.type!=='blur' && event.pointerId!==g.id)return;
+  if(g.moved) {windowDockClickSuppression.set(g.key,Date.now()+450);windowSave();}
+  windowDock?.querySelectorAll('[data-soap-dock-dragging]').forEach(b=>b.removeAttribute('data-soap-dock-dragging'));
+  windowDockDrag=null;
+}
 
 if (typeof GM_registerMenuCommand === 'function') { GM_registerMenuCommand('Вернуть окна', windowReset); GM_registerMenuCommand('Открыть Soap', () => openEditor()); GM_registerMenuCommand('Отключить стили Soap', emergencyOff); }
 window.addEventListener('popstate', scheduleIntegration);
