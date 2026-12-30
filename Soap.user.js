@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Soap — расширенный кастомайзер Bubble
 // @namespace    thedoctorcrow/soap
-// @version      1.1.0
+// @version      1.1.1
 // @updateURL    https://raw.githubusercontent.com/DazzleTheShadowPriest/Soap/main/Soap.user.js
 // @downloadURL  https://raw.githubusercontent.com/DazzleTheShadowPriest/Soap/main/Soap.user.js
 // @description  Soap она же Мыльница, более расширенный кастомайзер под соц.сеть Bubble. Неограниченные цвета, прозрачность, смена иконок, сохранение своих тем в 5 ячейках, экспорт и импорт, а также поддержка css для более замороченной кастомизации.
@@ -19,7 +19,7 @@
 (() => {
 'use strict';
 /* Soap theme engine. Pure ES module: no DOM, userscript API or network calls. */
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const SLOT_COUNT = 5;
 const MAX_ASSET_BYTES = 4 * 1024 * 1024;
 const MAX_CSS_CHARS = 200000;
@@ -79,7 +79,7 @@ const DEFAULT_THEME = Object.freeze({
   logo: Object.freeze({ enabled: false, source: 'site', url: '', hue: 0, brightness: 100, height: 54 }),
   icons: Object.freeze({ enabled: false, size: 24, items: Object.freeze(Object.fromEntries(NAV_ITEMS.map(([key]) => [key, Object.freeze({ kind: 'site', preset: 'bubbles', url: '' })]))) }),
   palette: Object.freeze({ enabled: false, primary: '#349af4', accent: '#bfec67', text: '#123b60', surface: '#f2faff', canvas: '#e4f3fc' }),
-  windows: Object.freeze({ enabled: false }),
+  windows: Object.freeze({ motion: true }),
   wallpaper: Object.freeze({ enabled: false, zoom: 100, x: 50, y: 50 }),
   effects: Object.freeze({ enabled: false, opacity: 90, radius: 10 }),
   css: Object.freeze({ enabled: true, text: '' }),
@@ -116,7 +116,7 @@ function normalizeTheme(input) {
     logo: { enabled: bool(l.enabled, false), source: option(l.source, ['site', 'image'], 'site'), url: imageURL(l.url), hue: number(l.hue, 0, 360, 0), brightness: number(l.brightness, 20, 200, 100), height: number(l.height, 24, 100, 54) },
     icons: { enabled: bool(i.enabled, false), size: number(i.size, 14, 36, 24), items: Object.fromEntries(NAV_ITEMS.map(([key]) => { const item = record(items[key]); return [key, { kind: option(item.kind, ['site', 'preset', 'image'], 'site'), preset: option(item.preset, Object.keys(ICON_PRESETS), 'bubbles'), url: imageURL(item.url) }]; })) },
     palette: { enabled: bool(p.enabled, false), primary: color(p.primary, d.palette.primary), accent: color(p.accent, d.palette.accent), text: color(p.text, d.palette.text), surface: color(p.surface, d.palette.surface), canvas: color(p.canvas, d.palette.canvas) },
-    windows: { enabled: bool(record(value.windows).enabled, false) },
+    windows: { motion: bool(record(value.windows).motion, true) },
     wallpaper: { enabled: bool(w.enabled, false), zoom: number(w.zoom, 100, 400, 100), x: number(w.x, 0, 100, 50), y: number(w.y, 0, 100, 50) },
     effects: { enabled: bool(e.enabled, false), opacity: number(e.opacity, 0, 100, 90), radius: number(e.radius, 0, 30, 10) },
     css: { enabled: bool(c.enabled, true), text: text(c.text, '', MAX_CSS_CHARS) },
@@ -264,6 +264,7 @@ function wallpaperCSS(input, context) {
   return `html[data-soap-active]:has(.aero-home) body { isolation:isolate; background-color:#171b2d !important; }
 html[data-soap-active]:has(.aero-home) body::before { content:""; position:fixed !important; inset:0 !important; z-index:-1 !important; pointer-events:none !important; background-image:${cssURL(context.url)} !important; background-size:${size} !important; background-position:${position} !important; background-repeat:no-repeat !important; }
 html[data-soap-active] .aero-app.aero-home { background-image:none !important; background-color:transparent !important; }
+html[data-soap-active] .aero-app.aero-home::after { content:none !important; display:none !important; }
 html[data-soap-active] .aero-app.aero-home::before { background-color:#171b2d !important; background-image:${cssURL(context.url)} !important; background-size:${size} !important; background-position:${position} !important; background-repeat:no-repeat !important; }`;
 }
 
@@ -288,7 +289,6 @@ const EDITOR_CSS = ":host { --ui-bg:#f6f9fb;--ui-card:#fff;--ui-ink:#24384a;--ui
 /* Browser adapter; theme calculations remain independent of the DOM. */
 const SETTINGS_KEY = 'soap:v1:settings';
 const SLOTS_KEY = 'soap:v1:slots';
-const ORBIT_CSS = "/*\n * Nothl Aero · 1.0 — тема для Bubble / Soap\n * Автор: TheDoctorCrow · подготовлено для персонального оформления.\n * Windows 7 Aero: перламутр и лиловое стекло; Нотл: кольца, грани, белые линии.\n * Вставить весь файл в Soap → «Свой CSS» и сохранить.\n * В Soap выбрать «Тема Bubble / свой CSS»; выключить «Свои цвета»\n * и «Прозрачность и форма», если они меняют вид этой темы.\n * CSS не заменяет логотип, иконки или изображения пользователей.\n * Внешних шрифтов, картинок, @import и JavaScript нет.\n * Штатный выбранный фон Bubble учитывается под цветовыми слоями.\n * Первые переменные --nothl-* можно менять для своей версии.\n */\n.aero-app.aero-home, .aero-app.aero-home [data-theme^=\"aero-\"] {\n  --nothl-plum: #473657 !important;\n  --nothl-ink: #352d43 !important;\n  --nothl-muted: #6b617b !important;\n  --nothl-paper: #faf8fc !important;\n  --nothl-pearl: #e9e1f3 !important;\n  --nothl-rose: #a24885 !important;\n  --nothl-green: #2f734d !important;\n  --nothl-seal: url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20144%2036%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M0%2018h20m104%200h20M72%201v7m0%2020v7M56%2018h32%22%20stroke%3D%22%23b9a0cf%22%20stroke-opacity%3D%22.7%22%2F%3E%3Cg%20stroke%3D%22%23f7efff%22%20stroke-width%3D%221.4%22%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2218%22%20r%3D%229%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2218%22%20r%3D%229%22%2F%3E%3Ccircle%20cx%3D%2286%22%20cy%3D%2218%22%20r%3D%229%22%2F%3E%3Ccircle%20cx%3D%22114%22%20cy%3D%2218%22%20r%3D%229%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22m72%209%206%209-6%209-6-9z%22%20fill%3D%22%23dc9fcd%22%20stroke%3D%22%23fff9ec%22%2F%3E%3Ccircle%20cx%3D%2272%22%20cy%3D%2218%22%20r%3D%222%22%20fill%3D%22%23d7f5ca%22%2F%3E%3C%2Fsvg%3E\") !important;\n  --nothl-feather: url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20108%20100%22%20fill%3D%22none%22%3E%3Cg%20stroke%3D%22%23c4add4%22%20stroke-opacity%3D%22.38%22%3E%3Cpath%20d%3D%22M4%2096%2092%208M21%2079%2011%2044l23%2022-4-42%2017%2029%207-39%207%2025L92%208%2077%2048l25-7-39%2020%2030%205-42%2013%2025%207-42%204%22%2F%3E%3Cpath%20d%3D%22m10%2090%202-30m12%2016%201-30m12%2017%204-26m9%2012%208-24%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E\") !important;\n  --nothl-backdrop: radial-gradient(ellipse at 6% 11%, #bd72bd38 0, transparent 47%), radial-gradient(ellipse at 98% 82%, #61c8b32b 0, transparent 48%), linear-gradient(121deg, transparent 32%, #f0dfff0e 32.1%, #ead3ff0a 33%, transparent 36%, transparent 70%, #d7f5ee0d 70.1%, transparent 72%), radial-gradient(ellipse at 54% 8%, #68508a45, transparent 69%), var(--aero-wallpaper, linear-gradient(145deg, #25243d, #151c31 53%, #18192b)) !important;\n  --aero-site-font: \"Segoe UI\", Tahoma, Arial, sans-serif !important;\n  --aero-font-body: \"Segoe UI\", Tahoma, Arial, sans-serif !important;\n  --aero-font-heading: \"Segoe UI\", Tahoma, Arial, sans-serif !important;\n  --font-display: \"Segoe UI\", Tahoma, Arial, sans-serif !important;\n  --aero-chosen-primary: #8962aa !important;\n  --aero-chosen-accent: #a3d5a0 !important;\n  --aero-chosen-accent-ink: #244c37 !important;\n  --aero-color-primary: #8962aa !important;\n  --aero-color-secondary: #6d4c83 !important;\n  --aero-color-text: var(--nothl-ink) !important;\n  --aero-color-text-muted: var(--nothl-muted) !important;\n  --aero-color-text-control: #3e3150 !important;\n  --aero-color-link: #704188 !important;\n  --aero-color-canvas: #e6dfef !important;\n  --aero-color-surface: var(--nothl-paper) !important;\n  --aero-color-surface-solid: var(--nothl-paper) !important;\n  --aero-color-field: #fffefd !important;\n  --aero-color-raised: #e7e0f0 !important;\n  --aero-color-border: #c1b1cd !important;\n  --aero-color-border-strong: #9981ac !important;\n  --aero-color-highlight: #ffffff94 !important;\n  --aero-color-highlight-solid: #fffaf4 !important;\n  --aero-color-highlight-positive: #d9edcc !important;\n  --aero-color-focus: #984779 !important;\n  --aero-color-focus-gap: var(--nothl-paper) !important;\n  --aero-color-hover-border: #a77ab9 !important;\n  --aero-color-active-border: #806594 !important;\n  --aero-color-disabled-text: #776e83 !important;\n  --aero-color-disabled-surface: #e5dfeb !important;\n  --aero-color-disabled-border: #c2b8cd !important;\n  --aero-color-shadow: #2c173d29 !important;\n  --aero-color-action: #74508b !important;\n  --aero-color-action-soft: #e7d8ed !important;\n  --aero-color-composer: #fffefd !important;\n  --aero-color-header-ink: #fdf9ff !important;\n  --aero-color-header-border: #6f597e !important;\n  --aero-color-frame-outline: #342c49 !important;\n  --aero-color-frame-shadow: #080d2380 !important;\n  --aero-color-frame-reflection: #f1e9ff4d !important;\n  --aero-color-window-symbol: #fffaf7 !important;\n  --aero-color-hero: #3e3150 !important;\n  --aero-color-hero-muted: var(--nothl-muted) !important;\n  --aero-color-hero-decoration: #a777ad !important;\n  --aero-color-notice-text: #35573e !important;\n  --aero-color-notice-surface: #edf6e5 !important;\n  --aero-color-notice-border: #adc69b !important;\n  --aero-color-error-text: #8c315c !important;\n  --aero-color-error-surface: #fff0f4 !important;\n  --aero-color-error-border: #c482a1 !important;\n  --aero-color-wallpaper-fallback: #171b2d !important;\n  --aero-color-scrollbar-track: #ede7f2 !important;\n  --aero-color-scrollbar-thumb: #d0c1de !important;\n  --aero-gradient-header: linear-gradient(180deg, #8d749e 0%, #786087 47%, #5d476e 48%, #776086 100%) !important;\n  --aero-gradient-frame: linear-gradient(130deg, #ecddffb3 0%, #a987bd9c 22%, #55456cba 51%, #9f92b6aa 77%, #ddcbed9e 100%) !important;\n  --aero-gradient-glass: var(--aero-gradient-frame) !important;\n  --aero-gradient-rail: linear-gradient(100deg, #f3edf8, #e4daed 93%, #d9cde5) !important;\n  --aero-gradient-panel: linear-gradient(145deg, var(--nothl-paper), #ece5f3) !important;\n  --aero-gradient-card: linear-gradient(180deg, #fffdfd 0%, #fbf9fd 70%, #f1ebf7 100%) !important;\n  --aero-gradient-button: linear-gradient(180deg, #fffefe 0%, #f3eaf9 47%, #e3d5ed 48%, #eee4f4 100%) !important;\n  --aero-gradient-button-hover: linear-gradient(180deg, #fffafd 0%, #f4dff2 47%, #dcc4e7 48%, #ede0f4 100%) !important;\n  --aero-gradient-button-active: linear-gradient(180deg, #dac9e4, #e5d5ee 49%, #f6eefb) !important;\n  --aero-gradient-tab-active: linear-gradient(180deg, #fff7fd 0%, #ead7ef 47%, #d7bedf 48%, #ead9ef 100%) !important;\n  --aero-gradient-window-close: linear-gradient(180deg, #dca5bf 0%, #b37097 45%, #914b79 46%, #b46697 100%) !important;\n  --aero-gradient-scrollbar: linear-gradient(90deg, #f2eaf8, #e2d3ec 45%, #c4b0d5 46%, #e3d4ec) !important;\n  --aero-gradient-scrollbar-hover: linear-gradient(90deg, #fff2fc, #e4c8e3 45%, #c2a1cb 46%, #ead6ef) !important;\n  --aero-radius-panel: 7px !important;\n  --aero-radius-control: 4px !important;\n  --bg: #e6dfef !important;\n  --surface: var(--nothl-paper) !important;\n  --surface-2: #e7e0f0 !important;\n  --text: var(--nothl-ink) !important;\n  --muted: var(--nothl-muted) !important;\n  --border: #c1b1cd !important;\n  --accent: #74508b !important;\n  --accent-hover: #5e3d72 !important;\n  --accent-contrast: #fffaff !important;\n  --accent-soft: #e7d8ed !important;\n  --gold: #d9edcc !important;\n  --gold-ink: #335741 !important;\n  --danger: #8c315c !important;\n  --like: #974277 !important;\n  --radius: 7px !important;\n  --radius-sm: 4px !important;\n}\n\n/* Обои и такая же неподвижная маска под шапкой Bubble. */\nhtml:has(.aero-home) { background-color: #171b2d; scrollbar-color: #b7a0ca #e7e0ef; }\n.aero-app.aero-home, .aero-app.aero-home::before {\n  background-color: #171b2d !important;\n  background-image: var(--nothl-backdrop) !important;\n  background-position: center !important;\n  background-size: cover !important;\n  background-repeat: no-repeat !important;\n  background-attachment: fixed !important;\n}\n.aero-app.aero-home {\n  color: var(--nothl-ink) !important;\n  color-scheme: light;\n  font-family: var(--aero-font-body) !important;\n  font-size: 14px;\n  line-height: 1.5;\n}\n.aero-home :is(button, input, textarea, select) { font-family: var(--aero-font-body) !important; }\n.aero-home ::selection { background: #ddbddf; color: #392341; }\n.aero-home :is(a, button, input, textarea, select, [tabindex]):focus-visible {\n  outline: 2px solid #984779 !important; outline-offset: 2px !important;\n}\n.aero-home a:not([class]) { color: #704188; }\n.aero-home :is(.muted, .post-time, .feed-post-time, .profile-username, .bubble-time) { color: var(--nothl-muted) !important; }\n\n/* Рамка и системные кнопки: глянец с чётким переломом света. */\n.aero-home .aero-window { border-color: transparent !important; }\n.aero-home .aero-fixed-frame {\n  border-color: #a891bc !important;\n  box-shadow: 0 0 0 1px #0b102d, inset 0 0 0 1px #f6edff9c, 0 8px 36px #050a2378 !important;\n}\n.aero-home .aero-fixed-frame::before {\n  background: linear-gradient(#fff7fba8, transparent) top / 100% 2px no-repeat,\n    linear-gradient(90deg, #fff6ff66, transparent) left / 7px 100% no-repeat,\n    linear-gradient(270deg, #e5f9ed47, transparent) right / 7px 100% no-repeat,\n    var(--aero-gradient-frame) !important;\n}\n.aero-home .aero-titlebar {\n  position: relative;\n  background: linear-gradient(110deg, #b99ac8cc, #705b86c9 55%, #a197babf) !important;\n  border-bottom-color: #574269 !important;\n  box-shadow: inset 0 1px #fff4ffbf !important;\n}\n.aero-home .aero-window-chrome > .aero-titlebar::before {\n  content: \"\"; position: absolute; top: 2px; left: 13px; width: 118px; height: 25px;\n  background: var(--nothl-seal) center / contain no-repeat;\n  pointer-events: none; opacity: .88;\n}\n.aero-home .aero-window-control { border-color: #695274 !important; color: #fffaf7 !important; }\n.aero-home .aero-window-control:hover { box-shadow: inset 0 1px #fff8f3, 0 0 7px #d7c1ef !important; }\n.aero-home .aero-window-close:hover { box-shadow: inset 0 1px #fff8f3, 0 0 9px #edaccc !important; }\n.aero-home .header {\n  background: var(--aero-gradient-header) !important;\n  border-bottom: 1px solid #5a406d !important;\n  box-shadow: inset 0 1px #ecdfefc7, inset 0 -1px #dec8e69c, 0 1px 0 #fff8fa !important;\n}\n.aero-home .header :is(.brand, .brand-word, .nav-link, .icon-btn, .btn-ghost) { color: #fffaff !important; text-shadow: 0 1px 1px #382b49; }\n.aero-home .header :is(.nav-link, .btn-ghost, .icon-btn):hover {\n  color: #fffaff !important; background: #ffffff16 !important; border-color: #e0cde7 !important;\n}\n.aero-home .header .header-search input {\n  background: linear-gradient(#eee8f2, #fffdfd 36%) !important;\n  color: var(--nothl-ink) !important; border-color: #675276 !important;\n  box-shadow: 0 1px #ead8ef91, inset 0 1px 2px #4a315339 !important;\n}\n.aero-home .header .search-field-icon { color: #775888 !important; }\n\n/* Плотная трёхколоночная сеть, как в клиентах и соцсетях начала 2010-х. */\n.aero-home .aero-window > .shell {\n  background: linear-gradient(90deg, #e9e1f0, #e4dcec 48%, #e9e1f0) !important;\n  border-inline: 1px solid #a48ab5;\n}\n.aero-home .container { gap: 11px; }\n.aero-home .left-nav, .aero-home .right-rail {\n  background: var(--aero-gradient-rail) !important;\n  border-color: #bda8cb !important;\n  box-shadow: inset 0 1px #fffaff !important;\n}\n.aero-home .left-nav nav::before {\n  content: \"\"; display: block; height: 43px; margin: 0 7px 8px;\n  background: var(--nothl-seal) center / 136px auto no-repeat,\n    linear-gradient(90deg, transparent, #9776a5, transparent) center bottom / 100% 1px no-repeat;\n  filter: drop-shadow(0 1px 0 #8c6c9f);\n  pointer-events: none;\n}\n.aero-home .side-link {\n  position: relative; border-radius: 4px !important;\n  font-family: Tahoma, \"Segoe UI\", sans-serif !important; font-size: 13px !important;\n  color: #51405f !important; min-height: 36px; padding-block: 6px;\n}\n.aero-home .side-link.active, .aero-home .drawer-links .nav-link.active {\n  background: var(--aero-gradient-tab-active) !important;\n  color: #51315f !important; border-color: #b48aba !important;\n  box-shadow: inset 3px 0 #a15b93, inset 0 1px #fffaf7, 0 1px 2px #4e2f6221 !important;\n}\n.aero-home .side-link:hover {\n  background: linear-gradient(#fffbff, #e8dcef) !important; border-color: #bca6c9 !important;\n  color: #553668 !important;\n}\n.aero-home :is(.pill, .badge-count) {\n  color: #fffaff !important;\n  background: linear-gradient(#9e548b 0%, #93417b 47%, #7c3068 48%, #95427e 100%) !important;\n  border: 1px solid #793563; border-radius: 8px !important;\n  box-shadow: inset 0 1px #e2a5c9a6, 0 1px 1px #48254e26 !important;\n  font-size: 11px; font-weight: 600;\n}\n.aero-home .online-status[data-online=\"true\"] {\n  background: linear-gradient(#d9f4bc, #73b779 48%, #42885b 49%, #92c785) !important;\n  border-color: #f9fff4 !important; box-shadow: 0 0 0 1px #638f64, 0 0 4px #a4d9877d !important;\n}\n\n/* Перламутровые листы: читаемый текст, резная тонкая граница. */\n.aero-home :is(.aero-panel, .aero-card, .composer, .post, .profile, .aero-widget, .container .card, .right-rail .card) {\n  background: var(--aero-gradient-card) !important;\n  color: var(--nothl-ink) !important;\n  border: 1px solid #bdaccb !important;\n  border-radius: 7px !important;\n  box-shadow: inset 0 1px #fffefa, 0 1px 0 #ffffffad, 0 2px 5px #33244417 !important;\n}\n.aero-home .post { padding: 13px !important; }\n.aero-home .post-main > .post-meta {\n  border-bottom: 1px solid #e2d7e9; padding-bottom: 9px; margin-bottom: 10px;\n  background: linear-gradient(90deg, transparent 35%, #eedff159) !important;\n}\n.aero-home .post-meta .user-link { color: #734684; }\n.aero-home .post-body { font-size: 14px; line-height: 1.65; }\n.aero-home .post-body a { color: #704188 !important; text-underline-offset: 3px; }\n.aero-home :is(.post-body, .profile-bio) blockquote {\n  margin-inline: 0; padding: 9px 13px; border-inline-start: 3px solid #a275aa;\n  background: #efe7f4; border-radius: 0 4px 4px 0; color: #584563;\n}\n.aero-home :is(.post-body, .profile-bio) code { background: #eee6f4; color: #703d7c; border-radius: 3px; }\n.aero-home :is(.post-body, .profile-bio) pre { white-space: pre-wrap; overflow-wrap: anywhere; }\n.aero-home .post-actions {\n  border-top: 1px solid #e7ddea; padding-top: 8px; margin-inline: 0 !important; flex-wrap: wrap;\n}\n.aero-home :is(.post-actions, .comment-actions) .btn-ghost {\n  color: #765281 !important; text-shadow: 0 1px #fff;\n  border-radius: 3px !important;\n}\n.aero-home .post-actions .btn-ghost.liked { color: #973d78 !important; background: #f5e2ee !important; }\n.aero-home .comment {\n  border-color: #e2d5e9 !important; background: #f3edf7;\n}\n.aero-home .aero-widget > :is(h2,h3), .aero-home .right-rail .card > :is(h2,h3) {\n  color: #6d4e80; font-size: 13px; font-weight: 600;\n  padding-bottom: 8px; border-bottom: 1px solid #ddcfe7;\n}\n.aero-home .aero-widget {\n  background: var(--nothl-feather) right 5px top 4px / 82px 76px no-repeat,\n    var(--aero-gradient-card) !important;\n}\n\n/* Вкладки с виндовским глянцем, без смены механики ленты. */\n.aero-home .feed-tabs { gap: 3px !important; padding-bottom: 1px !important; }\n.aero-home .feed-tabs[data-stuck=\"true\"] { background: #e6dfef !important; }\n.aero-home .feed-tabs .tab {\n  color: #624a75 !important; background: var(--aero-gradient-button) !important;\n  border-color: #b5a2c4 !important; border-radius: 5px 5px 0 0 !important;\n  font-family: Tahoma, \"Segoe UI\", sans-serif !important; font-size: 12px;\n  box-shadow: inset 0 1px #fffefb !important;\n}\n.aero-home .feed-tabs .tab.active {\n  color: #61346c !important; background: var(--aero-gradient-tab-active) !important;\n  border-color: #a580b1 !important;\n  box-shadow: inset 0 2px #fffaff, inset 0 -2px #aa6c9d !important;\n}\n\n/* Кнопки и поля Win7: тёмная кайма, светлая кромка, два уровня блика. */\n.aero-home :is(.btn, .aero-button, .aero-tab):where(:not(.btn-ghost)) {\n  background: var(--aero-gradient-button) !important;\n  color: #493654 !important; border: 1px solid #ac95bb !important;\n  border-radius: 4px !important;\n  box-shadow: inset 0 1px #fffefa, inset 0 0 0 1px #fff7ff70, 0 1px 2px #33214021 !important;\n  text-shadow: 0 1px #fff9ff; font-weight: 500;\n}\n.aero-home :is(.btn, .aero-button, .aero-tab):where(:not(.btn-ghost):hover:not(:disabled):not([aria-disabled=\"true\"])) {\n  background: var(--aero-gradient-button-hover) !important; border-color: #a26fa7 !important;\n  color: #4f2f5a !important; box-shadow: inset 0 1px #fffdf9, 0 0 3px #cda9d278 !important;\n}\n.aero-home :is(.btn, .aero-button, .aero-tab):active:not(:disabled):not([aria-disabled=\"true\"]) {\n  background: var(--aero-gradient-button-active) !important;\n  box-shadow: inset 0 1px 3px #734e8329 !important;\n}\n.aero-home .composer-footer > .btn, .aero-home .btn-primary {\n  color: #fffaff !important; text-shadow: 0 1px 1px #3e264d;\n  border-color: #62466f !important;\n  background: linear-gradient(#8c6191 0%, #78507e 47%, #61396c 48%, #825288 100%) !important;\n  box-shadow: inset 0 1px #e2b9d9, inset 0 0 0 1px #cf9fcb47, 0 1px 2px #4e265b38 !important;\n}\n.aero-home .composer-footer > .btn:hover:not(:disabled), .aero-home .btn-primary:hover:not(:disabled) {\n  color: #fffaff !important; border-color: #a66b9a !important;\n  background: linear-gradient(#926494 0%, #7d5183 47%, #694071 48%, #895990 100%) !important;\n}\n.aero-home :is(.btn, .aero-button, .aero-tab):is(:disabled,[aria-disabled=\"true\"]) {\n  color: #776e83 !important; background: #e5dfeb !important;\n  border-color: #c2b8cd !important; box-shadow: inset 0 1px #fff5 !important;\n  text-shadow: none; opacity: 1 !important; cursor: not-allowed;\n}\n.aero-home :is(.container, .drawer, .aero-dialog) :is(input:where(:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"range\"]):not([type=\"file\"]):not([type=\"color\"])), textarea, select, [contenteditable=\"true\"]) {\n  color: var(--nothl-ink) !important; background: #fffefd !important;\n  border: 1px solid #b9a5c9 !important; border-radius: 4px !important;\n  box-shadow: inset 0 1px 2px #4e325e17, 0 1px #fff9 !important;\n  caret-color: #984779;\n}\n.aero-home :is(input, textarea, [contenteditable=\"true\"])::placeholder { color: #786a83 !important; opacity: 1; }\n.aero-home :is(input[type=\"checkbox\"],input[type=\"radio\"],input[type=\"range\"]) { accent-color: #88649c; }\n.aero-home :is(.composer textarea, .chat-form textarea) { font-size: 14px; line-height: 1.5; }\n/* У Bubble есть прозрачный слой textarea поверх зеркала текста. */\n.aero-home .chat-form textarea.chat-form__text--mirrored {\n  color: transparent !important; -webkit-text-fill-color: transparent !important;\n  background: transparent !important; border-color: transparent !important; box-shadow: none !important;\n}\n.aero-home .chat-form .chat-form__mirror { color: var(--nothl-ink) !important; }\n\n/* Мессенджер: списки ICQ, светлые пузырьки, зелёное присутствие. */\n.aero-home :is(.chat-list, .chat-thread, .chat-head, .chat-form) {\n  background: #f4eef8 !important; color: var(--nothl-ink) !important; border-color: #c1afcf !important;\n}\n.aero-home .chat-messages {\n  background: radial-gradient(ellipse at top left, #ebf1df80, transparent 70%), #f8f4fb !important;\n}\n.aero-home :is(.chat-item, .friend-list-row) { border-color: #e2d8e9 !important; }\n.aero-home .chat-item.active { background: var(--aero-gradient-tab-active) !important; color: #51315f !important; }\n.aero-home .bubble {\n  color: #3b3246 !important; background: linear-gradient(#fffefd, #f0e7f6) !important;\n  border: 1px solid #cbb8d5; border-radius: 7px 7px 7px 2px !important;\n  box-shadow: inset 0 1px #fff, 0 1px 2px #402c5212;\n}\n.aero-home .mine .bubble {\n  color: #3e324b !important; background: linear-gradient(#f4eaf8, #e2d1ee) !important;\n  border-color: #bfa2cb; border-radius: 7px 7px 2px 7px !important;\n}\n.aero-home :is(.aero-dialog, .drawer, .message-context-menu, .chat-attachments__menu, .chat-emoji, .music-attachment-picker, .music-player, .music-player__queue) {\n  color: var(--nothl-ink) !important; background: var(--aero-gradient-panel) !important;\n  border-color: #b8a0ca !important; box-shadow: inset 0 1px #fffaf8, 0 4px 18px #21173140 !important;\n}\n.aero-home :is(.music-player__title, .music-player__artist, .music-player__timeline, .music-player__mode, .music-player__close, .music-player__mute) { color: #5f4273 !important; }\n.aero-home .drawer-links .nav-link { color: #513f60 !important; text-shadow: none; }\n.aero-home .bottom-nav {\n  background: linear-gradient(#f9f3fc 0%, #ded0eb 48%, #c8b4d9 49%, #e0d2eb 100%) !important;\n  border-top: 1px solid #9981ac !important; box-shadow: inset 0 1px #fffdf7, 0 -2px 10px #26173117 !important;\n}\n.aero-home .bottom-nav .tab-link { color: #5f4871 !important; }\n.aero-home .bottom-nav .tab-link.active { color: #753f79 !important; background: #fff4 !important; box-shadow: inset 0 2px #b47aaf; }\n.aero-home :is(.aero-notice, .notice) { background: #edf6e5 !important; color: #35573e !important; border-color: #adc69b !important; }\n.aero-home :is(.aero-error, .error) { color: #8c315c !important; }\n.aero-home .aero-error { background: #fff0f4 !important; border-color: #c482a1 !important; }\n.aero-home ::-webkit-scrollbar { width: 13px; height: 13px; }\n.aero-home ::-webkit-scrollbar-track { background: #ede7f2 !important; }\n.aero-home ::-webkit-scrollbar-thumb {\n  background: var(--aero-gradient-scrollbar) !important; border: 1px solid #b5a0c4;\n  border-radius: 4px; box-shadow: inset 0 1px #fffaf8;\n}\n.aero-home ::-webkit-scrollbar-thumb:hover { background: var(--aero-gradient-scrollbar-hover) !important; }\n\n@media (max-width: 1100px) {\n  .aero-app.aero-home { font-size: 14px; }\n  .aero-home .aero-window > .shell { border-inline: 0; }\n  .aero-home .container { padding-inline: 10px; }\n  .aero-home .feed-tabs .tab { min-height: 40px; font-size: 12px; }\n  .aero-home :is(.composer textarea, .chat-form textarea, .container input:not([type=\"checkbox\"]):not([type=\"radio\"]), .container select) { font-size: 16px; }\n  .aero-home .post { padding: 11px !important; }\n  .aero-home .post-actions .btn-ghost { min-height: 40px; }\n  .aero-home .bottom-nav .tab-link { min-height: 52px; }\n  .aero-home .aero-window-chrome > .aero-titlebar::before { width: 104px; left: 11px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .aero-home :is(.side-link, .btn, .aero-button, .aero-tab, .tab, .nav-link, .icon-btn, .aero-window-control) { transition: none !important; }\n\n/* Nothl Orbit — floating desktop surfaces for Soap 1.1 */\n@media (min-width:1101px) {\nhtml[data-soap-windows] .aero-app.aero-home::before { display:none!important; }\nhtml[data-soap-windows] .aero-home { padding:0!important; --nothl-ink:#30283f!important; }\nhtml[data-soap-windows] .aero-home .aero-fixed-frame,\nhtml[data-soap-windows] .aero-home .aero-titlebar { display:none!important; }\nhtml[data-soap-windows] .aero-home .aero-window,\nhtml[data-soap-windows] .aero-home .aero-window-chrome { position:static!important; width:auto!important; max-width:none!important; height:auto!important; max-height:none!important; overflow:visible!important; background:none!important; border:0!important; box-shadow:none!important; transform:none!important; filter:none!important; backdrop-filter:none!important; }\nhtml[data-soap-windows] .aero-home .shell { display:block!important; margin:calc(160px + var(--soap-composer-height,190px)) 260px 60px!important; clip-path:none!important; padding:0!important; overflow:visible!important; background:none!important; min-height:400px; }\nhtml[data-soap-windows] [data-soap-window] { --soap-win-x:initial; --soap-win-y:initial; --soap-win-z:initial; box-sizing:border-box!important; border:1px solid #bca3d5!important; border-radius:16px 5px 16px 5px!important; background:linear-gradient(145deg,#fffafff5,#eee6f6f5 65%,#def5eff2)!important; box-shadow:inset 0 1px #fff,0 12px 40px #160c3666,0 0 0 3px #d4c3e21f!important; z-index:var(--soap-win-z,20)!important; }\nhtml[data-soap-windows] .aero-home #main { position:relative!important; left:var(--soap-win-x,0px)!important; top:var(--soap-win-y,0px)!important; padding:44px 16px 16px!important; width:100%!important; max-width:none!important; overflow:visible!important; transform:none!important; filter:none!important; backdrop-filter:none!important; grid-column:auto!important; }\nhtml[data-soap-windows] .aero-home .header { position:fixed!important; left:var(--soap-win-x,260px)!important; top:var(--soap-win-y,24px)!important; width:calc(100vw - 520px)!important; height:98px!important; padding:34px 16px 12px!important; display:flex!important; gap:12px!important; overflow:visible!important; transform:none!important; filter:none!important; backdrop-filter:none!important; }\nhtml[data-soap-windows] .aero-home .header .brand { position:fixed!important; left:var(--soap-win-x,24px)!important; top:var(--soap-win-y,24px)!important; width:212px!important; height:98px!important; padding:35px 14px 12px!important; display:flex!important; align-items:center!important; justify-content:center!important; }\nhtml[data-soap-windows] .aero-home .header-logo img { max-width:180px!important; max-height:52px!important; object-fit:contain!important; }\nhtml[data-soap-windows] .aero-home .header-search { flex:1!important; min-width:90px!important; max-width:none!important; margin:0!important; }\nhtml[data-soap-windows] .aero-home .left-nav { position:fixed!important; left:var(--soap-win-x,24px)!important; top:var(--soap-win-y,140px)!important; width:212px!important; height:auto!important; max-height:calc(100dvh - 174px)!important; overflow:auto!important; padding:40px 10px 12px!important; }\nhtml[data-soap-windows] .aero-home .left-nav nav::before { display:none!important; }\nhtml[data-soap-windows] .aero-home .right-rail { position:fixed!important; left:var(--soap-win-x,calc(100vw - 236px))!important; right:auto!important; top:var(--soap-win-y,140px)!important; width:212px!important; max-height:calc(100dvh - 174px)!important; overflow:auto!important; padding:40px 10px 12px!important; }\nhtml[data-soap-windows] .aero-home #main > .composer { position:fixed!important; left:var(--soap-win-x,260px)!important; top:var(--soap-win-y,140px)!important; width:calc(100vw - 520px)!important; max-height:calc(100dvh - 180px)!important; overflow:auto!important; padding:42px 14px 12px!important; margin:0!important; }\nhtml[data-soap-windows] .aero-home .feed-tabs { position:static!important; top:auto!important; margin-top:0!important; }\nhtml[data-soap-windows] .aero-home .aero-bottom-dock { position:static!important; background:none!important; transform:none!important; filter:none!important; }\nhtml[data-soap-windows] .aero-home .music-player { position:fixed!important; left:var(--soap-win-x,calc(100vw - 446px))!important; top:var(--soap-win-y,calc(100dvh - 280px))!important; right:auto!important; bottom:auto!important; width:400px!important; max-width:calc(100vw - 30px)!important; max-height:calc(100dvh - 50px)!important; overflow:auto!important; transform:none!important; padding-top:34px!important; }\nhtml[data-soap-windows] .aero-home .music-player { --music-panel-background:linear-gradient(145deg,#faf5ff,#e6dcef); color:#423152!important; }\nhtml[data-soap-windows] .aero-home .music-player::before { display:none!important; }\nhtml[data-soap-windows] .aero-home .music-player__controls { background:linear-gradient(#fbf7ff,#cbb8df)!important; border-color:#a98dbe!important; box-shadow:inset 0 1px #fff!important; }\nhtml[data-soap-windows] .aero-home :is(.music-player__artist,.music-player__timeline) { color:#6b617b!important; }\nhtml[data-soap-windows] .aero-home .music-player__play--main { background:linear-gradient(#f7eaff,#b789cd 50%,#80579b)!important; border-color:#9c7ab2!important; color:#fff!important; }\nhtml[data-soap-windows] .aero-home :is(.music-player__mode,.music-player__mute,.music-player__close) { color:#704188!important; }\nhtml[data-soap-windows] .aero-home .aero-widget { border-radius:9px!important; margin-bottom:12px!important; }\nhtml[data-soap-windows] .aero-home .post { border-radius:12px 4px!important; box-shadow:inset 0 1px #fff,0 3px 12px #69517b12!important; }\nhtml[data-soap-windows] .aero-home .side-link { border-radius:9px 3px!important; }\n}\n.soap-orbit-handle { box-sizing:border-box; position:fixed; display:flex; align-items:center; gap:9px; height:30px; padding:0 12px; border:1px solid #bca3d5; border-bottom-color:#bca3d577; border-radius:15px 4px 0 0; background:linear-gradient(110deg,#ede2f8f2,#c4aed9e8 55%,#c9e6dce8); color:#423152; font:600 12px/1 'Segoe UI',sans-serif; letter-spacing:.03em; cursor:grab; touch-action:none; user-select:none; }\n.soap-orbit-handle::before { content:'◌ ◇ ◌'; color:#714b91; font-weight:400; }\n.soap-orbit-handle::after { content:'⠿'; margin-left:auto; color:#775d8d; }\n.soap-orbit-handle:focus-visible { outline:2px solid #8a4389; outline-offset:3px; }\n.soap-orbit-handle:active { cursor:grabbing; }\n.soap-orbit-tools { position:fixed; right:14px; bottom:14px; z-index:900; display:flex; gap:6px; }\n.soap-orbit-tools button { font:12px 'Segoe UI',sans-serif; color:#423152; background:#faf6ffff; border:1px solid #bca3d5; border-radius:7px; padding:8px 12px; cursor:pointer; box-shadow:0 3px 16px #28193b33; }\n";
 const UI_ID = 'soap-editor-host';
 if (document.getElementById(UI_ID)) return;
 let storageProblem = '';
@@ -383,8 +383,8 @@ function applyTheme(theme) {
   if (parent.lastElementChild !== styles.at(-1) || styles.some((node, i) => node.parentNode !== parent || i < styles.length - 1 && node.nextElementSibling !== styles[i + 1])) parent.append(...styles);
   if (host) host.dataset.scheme = theme.scheme === 'dark' ? 'dark' : 'light';
   syncIconImages(theme);
-  ensureStyle('soap-orbit-style', currentTheme().windows.enabled && theme.enabled ? ORBIT_WINDOW_CSS : '');
-  orbitSync();
+  ensureStyle('soap-window-controls', WINDOW_BASE_CSS);
+  windowSync();
   updatePreview(theme);
 }
 function applyCurrent() { if (frame) cancelAnimationFrame(frame); frame = 0; applyTheme(currentTheme()); }
@@ -490,16 +490,18 @@ function syncRoute() {
   if (isSoapRoute()) { if (!editing) { draft = cloneTheme(saved); editing = true; preview = true; generation += 1; render(); } if (!snapshot) captureSnapshot(); positionEditor(); }
   else { hideEditor(); lastNativeURL = location.pathname + location.search + location.hash; }
 }
-function scheduleIntegration() { if (suspended || !document.documentElement || !document.body) return; if (!integrationFrame) integrationFrame = requestAnimationFrame(() => { integrationFrame = 0; if (!document.documentElement) return; syncNavigation(); syncRoute(); orbitSync(); }); }
+function scheduleIntegration() { if (suspended || !document.documentElement || !document.body) return; if (!integrationFrame) integrationFrame = requestAnimationFrame(() => { integrationFrame = 0; if (!document.documentElement) return; syncNavigation(); syncRoute(); windowSync(); }); }
 
 /* A sandboxed, read-only snapshot: no second application, scripts, audio or chat connection. */
 function captureSnapshot() {
   const app = document.querySelector('.aero-home'); if (!app) return;
   const wasVisible = visible; if (wasVisible) restoreCovered();
   const body = document.createElement('body'); body.append((app.closest('#root') || app).cloneNode(true));
-  body.querySelectorAll(`#${UI_ID}, script, iframe, object, embed, audio, video`).forEach(node => node.remove());
+  body.querySelectorAll(`#${UI_ID}, script, iframe, object, embed, audio, video, [data-soap-injected]`).forEach(node => node.remove());
   body.querySelectorAll('*').forEach(node => {
     for (const attribute of Array.from(node.attributes)) if (/^on/i.test(attribute.name)) node.removeAttribute(attribute.name);
+    for (const name of ['data-soap-window','data-soap-pinned','data-soap-hidden','data-soap-sized','data-soap-maximized','data-soap-interacting']) node.removeAttribute(name);
+    for (const name of ['--soap-win-x','--soap-win-y','--soap-win-w','--soap-win-h','--soap-win-z']) node.style.removeProperty(name);
     node.removeAttribute('autofocus'); node.setAttribute('tabindex', '-1'); if (node.tagName === 'IMG') node.setAttribute('loading', 'eager');
   });
   body.querySelectorAll('.aero-window > .shell').forEach(node => node.style.removeProperty('clip-path'));
@@ -518,9 +520,19 @@ function installSnapshot() {
 function updatePreview(theme) {
   const doc = previewFrame?.contentDocument; if (!doc?.head || !snapshot) return;
   doc.documentElement.toggleAttribute('data-soap-active', theme.enabled); doc.documentElement.toggleAttribute('data-soap-dark', theme.enabled && theme.scheme === 'dark');
-  doc.documentElement.toggleAttribute('data-soap-windows', theme.enabled && theme.windows.enabled && shadow.getElementById('preview-viewport').value !== 'mobile');
-  if (theme.windows.enabled) for (const [key, selector] of orbitDefinitions) { const node = doc.querySelector(selector); if (node) node.dataset.soapWindow = key; }
-  for (const [id, css] of [['soap-preview-base', 'html [data-soap-replacement-icon]{display:none!important}'], ['soap-preview-orbit', theme.windows.enabled ? ORBIT_WINDOW_CSS : ''], ...layerData(theme, doc)]) { let style = doc.getElementById(id); if (!style) { style = doc.createElement('style'); style.id = id; doc.head.append(style); } if (style.textContent !== css) style.textContent = css; }
+  for (const [id, css] of [['soap-preview-base', 'html [data-soap-replacement-icon]{display:none!important}'], ['soap-preview-window-controls', WINDOW_BASE_CSS], ...layerData(theme, doc)]) { let style = doc.getElementById(id); if (!style) { style = doc.createElement('style'); style.id = id; doc.head.append(style); } if (style.textContent !== css) style.textContent = css; }
+  const floating = windowRequested(doc, theme) && shadow.getElementById('preview-viewport').value !== 'mobile';
+  doc.documentElement.toggleAttribute('data-soap-windows', floating);
+  doc.documentElement.toggleAttribute('data-soap-motion-off', !theme.windows.motion);
+  for (const [key, selector, title] of windowDefinitions) {
+    const node=doc.querySelector(selector); if (!node) continue;
+    if (floating) {
+      node.dataset.soapWindow=key;
+      if (!node.querySelector(':scope > .soap-window-chrome')) node.prepend(windowMakeChrome(doc,title));
+    } else { node.removeAttribute('data-soap-window'); node.querySelector(':scope > .soap-window-chrome')?.remove(); }
+  }
+  const previewComposer=doc.querySelector('#main > .composer');
+  doc.querySelector('.aero-home')?.style.setProperty('--soap-composer-height', `${previewComposer?.offsetHeight || 0}px`);
   syncIconImages(theme, doc);
   fitPreview();
 }
@@ -563,7 +575,7 @@ function renderInterface() {
 ${group('icons', 'Иконки интерфейса', `${rangeControl('icons.size', 'Размер иконок', 14, 36, ' px')}<p class="hint">Выберите значок или загрузите PNG, JPG, GIF, WebP, SVG, ICO до 256 КБ. Счётчики уведомлений сохраняются.</p><div class="icon-rows">${rows}</div>`)}`;
 }
 function renderCSS() {
-  return `<div class="inline"><button type="button" data-action="orbit-theme">Nothl Orbit — применить тему</button><button type="button" data-action="orbit-reset">Вернуть окна</button></div>${toggle('windows.enabled', 'Плавающие окна на компьютере')}<p class="hint">Перетаскивай окна за заголовки. Позиции сохраняются на этом устройстве. Стрелки на заголовке — перемещение. На телефоне используется обычная компоновка.</p>${toggle('css.enabled', 'Применять свой CSS')}<p class="hint">CSS применяется после визуальных настроек. Выбранный тёмный режим, логотип и замены иконок применяются последним слоем.</p><label class="field"><span>Код CSS</span><textarea id="css-editor" data-path="css.text" spellcheck="false" autocapitalize="off" maxlength="${MAX_CSS_CHARS}" placeholder="/* CSS без тегов &lt;style&gt; */">${escapeHTML(draft.css.text)}</textarea></label><p class="hint" id="css-count">${draft.css.text.length.toLocaleString('ru-RU')} / ${MAX_CSS_CHARS.toLocaleString('ru-RU')} символов · Tab — отступ, Ctrl+S — сохранить.</p><details><summary>Селекторы для начала</summary><pre>.aero-home { /* общие стили */ }
+  return `<div class="inline"><button type="button" data-action="window-reset">Вернуть окна</button></div>${toggle('windows.motion', 'Анимация окон, если её поддерживает тема')}<p class="hint">Отдельные CSS-темы могут включать управление окнами. Перетаскивание, размер, сворачивание и закрепление работают через общий механизм Soap.</p>${toggle('css.enabled', 'Применять свой CSS')}<p class="hint">CSS применяется после визуальных настроек. Выбранный тёмный режим, логотип и замены иконок применяются последним слоем.</p><label class="field"><span>Код CSS</span><textarea id="css-editor" data-path="css.text" spellcheck="false" autocapitalize="off" maxlength="${MAX_CSS_CHARS}" placeholder="/* CSS без тегов &lt;style&gt; */">${escapeHTML(draft.css.text)}</textarea></label><p class="hint" id="css-count">${draft.css.text.length.toLocaleString('ru-RU')} / ${MAX_CSS_CHARS.toLocaleString('ru-RU')} символов · Tab — отступ, Ctrl+S — сохранить.</p><details><summary>Селекторы для начала</summary><pre>.aero-home { /* общие стили */ }
 .aero-home .aero-panel { /* панели */ }
 .aero-home .shell { /* область контента */ }
 .aero-home .post { /* запись */ }
@@ -653,8 +665,7 @@ async function onClick(event) {
   const action = button.dataset.action, key = button.dataset.key;
   if (action === 'save') await save(); else if (action === 'cancel') cancelDraft(); else if (action === 'peek') peek(); else if (action === 'native-settings') navigate('/settings'); else if (action === 'refresh-preview') captureSnapshot();
   else if (action === 'reset') { draft = cloneTheme(); generation += 1; render(); applyCurrent(); message('Настройки сброшены в черновике. Нажмите «Сохранить» или «Отменить».'); }
-  else if (action === 'orbit-theme') { if (!load('soap.orbit.previous-theme', null)) await persist('soap.orbit.previous-theme', cloneTheme(draft)); draft.css = { enabled: true, text: ORBIT_CSS }; draft.windows = { enabled: true }; draft.scheme = 'site'; draft.palette.enabled = false; draft.effects.enabled = false; render(); applyCurrent(); message('Nothl Orbit загружена в черновик. Предыдущая тема сохранена резервно. Нажми «Сохранить».'); }
-  else if (action === 'orbit-reset') orbitReset();
+  else if (action === 'window-reset') windowReset();
   else if (action === 'export') { download('Soap-theme.soap', exportTheme(draft)); message('Файл .soap содержит текущий черновик, логотип и иконки.'); }
   else if (action === 'import') shadow.getElementById('theme-file').click(); else if (action === 'logo-upload') shadow.getElementById('logo-file').click();
   else if (action === 'icon-upload') { const input = shadow.getElementById('icon-file'); input.dataset.key = key; input.click(); }
@@ -685,172 +696,244 @@ function mount() {
   if (typeof ResizeObserver === 'function') { resizeObserver = new ResizeObserver(fitPreview); resizeObserver.observe(shadow.getElementById('preview-box')); }
   window.addEventListener('resize', () => { fitPreview(); if (currentTheme().wallpaper.enabled) schedulePreview(); }); render();
 }
-const ORBIT_WINDOW_CSS = "/* Nothl Orbit — floating desktop surfaces for Soap 1.1 */\n@media (min-width:1101px) {\nhtml[data-soap-windows] .aero-app.aero-home::before { display:none!important; }\nhtml[data-soap-windows] .aero-home { padding:0!important; --nothl-ink:#30283f!important; }\nhtml[data-soap-windows] .aero-home .aero-fixed-frame,\nhtml[data-soap-windows] .aero-home .aero-titlebar { display:none!important; }\nhtml[data-soap-windows] .aero-home .aero-window,\nhtml[data-soap-windows] .aero-home .aero-window-chrome { position:static!important; width:auto!important; max-width:none!important; height:auto!important; max-height:none!important; overflow:visible!important; background:none!important; border:0!important; box-shadow:none!important; transform:none!important; filter:none!important; backdrop-filter:none!important; }\nhtml[data-soap-windows] .aero-home .shell { display:block!important; margin:calc(160px + var(--soap-composer-height,190px)) 260px 60px!important; clip-path:none!important; padding:0!important; overflow:visible!important; background:none!important; min-height:400px; }\nhtml[data-soap-windows] [data-soap-window] { --soap-win-x:initial; --soap-win-y:initial; --soap-win-z:initial; box-sizing:border-box!important; border:1px solid #bca3d5!important; border-radius:16px 5px 16px 5px!important; background:linear-gradient(145deg,#fffafff5,#eee6f6f5 65%,#def5eff2)!important; box-shadow:inset 0 1px #fff,0 12px 40px #160c3666,0 0 0 3px #d4c3e21f!important; z-index:var(--soap-win-z,20)!important; }\nhtml[data-soap-windows] .aero-home #main { position:relative!important; left:var(--soap-win-x,0px)!important; top:var(--soap-win-y,0px)!important; padding:44px 16px 16px!important; width:100%!important; max-width:none!important; overflow:visible!important; transform:none!important; filter:none!important; backdrop-filter:none!important; grid-column:auto!important; }\nhtml[data-soap-windows] .aero-home .header { position:fixed!important; left:var(--soap-win-x,260px)!important; top:var(--soap-win-y,24px)!important; width:calc(100vw - 520px)!important; height:98px!important; padding:34px 16px 12px!important; display:flex!important; gap:12px!important; overflow:visible!important; transform:none!important; filter:none!important; backdrop-filter:none!important; }\nhtml[data-soap-windows] .aero-home .header .brand { position:fixed!important; left:var(--soap-win-x,24px)!important; top:var(--soap-win-y,24px)!important; width:212px!important; height:98px!important; padding:35px 14px 12px!important; display:flex!important; align-items:center!important; justify-content:center!important; }\nhtml[data-soap-windows] .aero-home .header-logo img { max-width:180px!important; max-height:52px!important; object-fit:contain!important; }\nhtml[data-soap-windows] .aero-home .header-search { flex:1!important; min-width:90px!important; max-width:none!important; margin:0!important; }\nhtml[data-soap-windows] .aero-home .left-nav { position:fixed!important; left:var(--soap-win-x,24px)!important; top:var(--soap-win-y,140px)!important; width:212px!important; height:auto!important; max-height:calc(100dvh - 174px)!important; overflow:auto!important; padding:40px 10px 12px!important; }\nhtml[data-soap-windows] .aero-home .left-nav nav::before { display:none!important; }\nhtml[data-soap-windows] .aero-home .right-rail { position:fixed!important; left:var(--soap-win-x,calc(100vw - 236px))!important; right:auto!important; top:var(--soap-win-y,140px)!important; width:212px!important; max-height:calc(100dvh - 174px)!important; overflow:auto!important; padding:40px 10px 12px!important; }\nhtml[data-soap-windows] .aero-home #main > .composer { position:fixed!important; left:var(--soap-win-x,260px)!important; top:var(--soap-win-y,140px)!important; width:calc(100vw - 520px)!important; max-height:calc(100dvh - 180px)!important; overflow:auto!important; padding:42px 14px 12px!important; margin:0!important; }\nhtml[data-soap-windows] .aero-home .feed-tabs { position:static!important; top:auto!important; margin-top:0!important; }\nhtml[data-soap-windows] .aero-home .aero-bottom-dock { position:static!important; background:none!important; transform:none!important; filter:none!important; }\nhtml[data-soap-windows] .aero-home .music-player { position:fixed!important; left:var(--soap-win-x,calc(100vw - 446px))!important; top:var(--soap-win-y,calc(100dvh - 280px))!important; right:auto!important; bottom:auto!important; width:400px!important; max-width:calc(100vw - 30px)!important; max-height:calc(100dvh - 50px)!important; overflow:auto!important; transform:none!important; padding-top:34px!important; }\nhtml[data-soap-windows] .aero-home .music-player { --music-panel-background:linear-gradient(145deg,#faf5ff,#e6dcef); color:#423152!important; }\nhtml[data-soap-windows] .aero-home .music-player::before { display:none!important; }\nhtml[data-soap-windows] .aero-home .music-player__controls { background:linear-gradient(#fbf7ff,#cbb8df)!important; border-color:#a98dbe!important; box-shadow:inset 0 1px #fff!important; }\nhtml[data-soap-windows] .aero-home :is(.music-player__artist,.music-player__timeline) { color:#6b617b!important; }\nhtml[data-soap-windows] .aero-home .music-player__play--main { background:linear-gradient(#f7eaff,#b789cd 50%,#80579b)!important; border-color:#9c7ab2!important; color:#fff!important; }\nhtml[data-soap-windows] .aero-home :is(.music-player__mode,.music-player__mute,.music-player__close) { color:#704188!important; }\nhtml[data-soap-windows] .aero-home .aero-widget { border-radius:9px!important; margin-bottom:12px!important; }\nhtml[data-soap-windows] .aero-home .post { border-radius:12px 4px!important; box-shadow:inset 0 1px #fff,0 3px 12px #69517b12!important; }\nhtml[data-soap-windows] .aero-home .side-link { border-radius:9px 3px!important; }\n}\n.soap-orbit-handle { box-sizing:border-box; position:fixed; display:flex; align-items:center; gap:9px; height:30px; padding:0 12px; border:1px solid #bca3d5; border-bottom-color:#bca3d577; border-radius:15px 4px 0 0; background:linear-gradient(110deg,#ede2f8f2,#c4aed9e8 55%,#c9e6dce8); color:#423152; font:600 12px/1 'Segoe UI',sans-serif; letter-spacing:.03em; cursor:grab; touch-action:none; user-select:none; }\n.soap-orbit-handle::before { content:'◌ ◇ ◌'; color:#714b91; font-weight:400; }\n.soap-orbit-handle::after { content:'⠿'; margin-left:auto; color:#775d8d; }\n.soap-orbit-handle:focus-visible { outline:2px solid #8a4389; outline-offset:3px; }\n.soap-orbit-handle:active { cursor:grabbing; }\n.soap-orbit-tools { position:fixed; right:14px; bottom:14px; z-index:900; display:flex; gap:6px; }\n.soap-orbit-tools button { font:12px 'Segoe UI',sans-serif; color:#423152; background:#faf6ffff; border:1px solid #bca3d5; border-radius:7px; padding:8px 12px; cursor:pointer; box-shadow:0 3px 16px #28193b33; }\n";
-/* Desktop window manager. React keeps ownership of every original element. */
-const orbitWindows = new Map();
-const orbitPositionsKey = 'soap.orbit.positions.v1';
-let orbitPositions = record(load(orbitPositionsKey, {}));
-let orbitFrame = 0, orbitTools, orbitZ = 20;
-const orbitResize = typeof ResizeObserver === 'function' ? new ResizeObserver(orbitSchedule) : null;
-const orbitDefinitions = [
-  ['feed', '#main', 'Лента / страница', true],
-  ['navigation', '.left-nav', 'Навигация'],
-  ['right', '.right-rail', 'Панели Bubble'],
-  ['header', '.aero-window-chrome .header', 'Поиск и аккаунт'],
-  ['logo', '.header .brand:has(.header-logo)', 'Bubble'],
-  ['composer', '#main > .composer', 'Новая запись'],
-  ['player', '.music-player', 'Музыка'],
+/* Optional window controls for CSS themes. No bundled theme or visual preset. */
+const windowEntries = new Map();
+const windowStateKey = 'soap.windows.layout.v2';
+let windowStates = record(load(windowStateKey, {})), windowStack = 20, windowFrame = 0, windowDock;
+const windowDefinitions = [
+  ['feed', '#main', 'Лента / страница', true, 340],
+  ['navigation', '.left-nav', 'Навигация', false, 210],
+  ['right', '.right-rail', 'Панели Bubble', false, 230],
+  ['header', '.aero-window-chrome .header', 'Поиск и аккаунт', false, 480],
+  ['logo', '.header .brand:has(.header-logo)', 'Bubble', false, 210],
+  ['composer', '#main > .composer', 'Новая запись', false, 340],
+  ['player', '.music-player', 'Музыка', false, 300],
 ];
-function orbitSave() { persist(orbitPositionsKey, orbitPositions).catch(() => message('Не удалось сохранить позиции окон.', true)); }
-function orbitPosition(entry, point) {
-  entry.node.style.setProperty('--soap-win-x', `${point.x}px`);
-  entry.node.style.setProperty('--soap-win-y', `${point.y}px`);
+const WINDOW_BASE_CSS = `
+.soap-window-chrome { position:absolute; inset:0 0 auto; display:flex; align-items:center; box-sizing:border-box; height:36px; z-index:2; touch-action:none; user-select:none; cursor:grab; }
+.soap-window-drag { flex:1; min-width:0; align-self:stretch; display:flex; align-items:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.soap-window-actions { display:flex; flex:none; align-items:center; align-self:stretch; }
+.soap-window-resize { position:absolute; right:0; bottom:0; width:19px; height:19px; z-index:3; touch-action:none; cursor:nwse-resize; }
+[data-soap-window="feed"] > .soap-window-resize { top:38px; bottom:auto; cursor:ew-resize; }
+[data-soap-window] { --soap-win-x:initial; --soap-win-y:initial; --soap-win-w:initial; --soap-win-h:initial; --soap-win-z:initial; visibility:visible; pointer-events:auto; }
+[data-soap-pinned] > .soap-window-chrome { cursor:default; }
+[data-soap-pinned] > .soap-window-resize, [data-soap-maximized] > .soap-window-resize { display:none!important; }
+[data-soap-hidden] { visibility:hidden!important; height:0!important; min-height:0!important; padding:0!important; border:0!important; box-shadow:none!important; overflow:visible!important; pointer-events:none!important; }
+[data-soap-hidden] > :not([data-soap-window]) { visibility:hidden!important; pointer-events:none!important; }
+.soap-window-dock { position:fixed; z-index:85; right:12px; bottom:12px; display:flex; flex-wrap:wrap; justify-content:flex-end; max-width:calc(100vw - 24px); gap:5px; }
+`;
+function windowRequested(doc = document, theme = currentTheme()) {
+  const home = doc.querySelector('.aero-home');
+  return !!(theme.enabled && theme.css.enabled && home && doc.defaultView?.getComputedStyle(home).getPropertyValue('--soap-window-mode').trim() === 'floating');
 }
-function orbitRaise(entry) {
-  // Rebase the small stack before it can cover site dialogs.
-  if (orbitZ >= 70) {
-    orbitZ = 20;
-    for (const item of orbitWindows.values()) {
-      item.node.style.setProperty('--soap-win-z', String(++orbitZ));
-    }
+function windowSave() { persist(windowStateKey, windowStates).catch(() => message('Не удалось сохранить расположение окон.', true)); }
+function windowState(entry) { const state=record(windowStates[entry.key]); windowStates[entry.key]=state; return state; }
+function windowMakeChrome(doc, title) {
+  const chrome = doc.createElement('div'); chrome.className = 'soap-window-chrome'; chrome.dataset.soapInjected = 'true';
+  const drag = doc.createElement('span'); drag.className = 'soap-window-drag'; drag.textContent = title;
+  drag.tabIndex = 0; drag.setAttribute('role', 'button'); drag.setAttribute('aria-label', `${title}: переместить окно мышью или стрелками`);
+  const actions = doc.createElement('div'); actions.className = 'soap-window-actions';
+  for (const [action, label, glyph] of [['pin','Закрепить положение','⌖'],['minimize','Свернуть','−'],['maximize','Развернуть','□']]) {
+    const button = doc.createElement('button'); button.type = 'button'; button.dataset.windowAction = action;
+    button.textContent = glyph; button.title = label; button.setAttribute('aria-label', `${label}: ${title}`);
+    actions.append(button);
   }
-  orbitZ += 1;
-  if (entry.key === 'composer') orbitWindows.get('feed')?.node.style.setProperty('--soap-win-z', String(orbitZ));
-  entry.node.style.setProperty('--soap-win-z', String(orbitZ));
-  orbitSchedule();
+  chrome.append(drag, actions); return chrome;
 }
-function orbitPlace(entry, x, y) {
-  const rect = entry.node.getBoundingClientRect();
-  const desiredX = Math.min(Math.max(8, x), Math.max(8, innerWidth - rect.width - 8));
-  const desiredY = Math.min(Math.max(8, y), innerHeight - 38);
-  let point = { x: desiredX, y: desiredY };
+function windowSetStyle(node, name, value) {
+  const v = value == null ? '' : `${value}px`;
+  if (node.style.getPropertyValue(name) !== v) value == null ? node.style.removeProperty(name) : node.style.setProperty(name, v);
+}
+function windowRender(entry) {
+  const state = windowState(entry), {node, chrome} = entry;
+  for (const [attr, value] of [['data-soap-hidden',state.hidden],['data-soap-pinned',state.pinned],['data-soap-maximized',state.maximized]]) node.toggleAttribute(attr, !!value);
+  const point = state.maximized ? entry.maxPoint : state;
+  windowSetStyle(node, '--soap-win-x', Number.isFinite(point?.x) ? point.x : null);
+  windowSetStyle(node, '--soap-win-y', Number.isFinite(point?.y) ? point.y : null);
+  windowSetStyle(node, '--soap-win-w', Number.isFinite(point?.width) ? point.width : null);
+  windowSetStyle(node, '--soap-win-h', !entry.relative && Number.isFinite(point?.height) ? point.height : null);
+  chrome.querySelector('[data-window-action="pin"]').setAttribute('aria-pressed', String(!!state.pinned));
+  const max = chrome.querySelector('[data-window-action="maximize"]');
+  max.textContent = state.maximized ? '❐' : '□'; max.setAttribute('aria-pressed', String(!!state.maximized));
+  max.title = state.maximized ? 'Восстановить размер' : 'Развернуть';
+  max.setAttribute('aria-label', `${max.title}: ${entry.title}`);
+  node.toggleAttribute('data-soap-sized', Number.isFinite(state.width) || Number.isFinite(state.height));
+}
+function windowRaise(entry) {
+  if (windowStack > 60) { windowStack = 20; for (const e of windowEntries.values()) e.node.style.setProperty('--soap-win-z', String(++windowStack)); }
+  const level = String(++windowStack);
+  // Nested React surfaces remain in their parent stacking context. Their chrome
+  // is a real child, so the complete surface is occluded as one piece.
+  let node = entry.node;
+  while (node) { if (node.hasAttribute('data-soap-window')) node.style.setProperty('--soap-win-z', level); node = node.parentElement; }
+}
+function windowPlace(entry, x, y, resizing = false) {
+  const state = windowState(entry), rect = entry.node.getBoundingClientRect();
+  const width = Math.min(innerWidth - 16, rect.width);
+  const px = Math.max(8, Math.min(innerWidth - width - 8, x));
+  const py = Math.max(8, Math.min(innerHeight - 42, y));
   if (entry.relative) {
-    const old = orbitPositions[entry.key] || { x: 0, y: 0 };
-    point = { x: Number(old.x || 0) + desiredX - rect.left, y: Number(old.y || 0) + desiredY - rect.top };
+    state.x = (Number.isFinite(state.x) ? state.x : 0) + px - rect.left;
+    state.y = (Number.isFinite(state.y) ? state.y : 0) + py - rect.top;
+  } else { state.x = px; state.y = py; }
+  windowRender(entry); if (!resizing) windowSchedule();
+}
+function windowMaximize(entry, value = !windowState(entry).maximized) {
+  const state = windowState(entry); state.maximized = value;
+  if (value) {
+    const rect = entry.node.getBoundingClientRect();
+    entry.maxPoint = { x:entry.relative ? (state.x || 0) + 12 - rect.left : 12,
+      y:entry.relative ? (state.y || 0) : 12, width:innerWidth - 24, height:innerHeight - 70 };
   }
-  orbitPositions[entry.key] = point;
-  orbitPosition(entry, point);
-  orbitSchedule();
+  windowRender(entry); windowRaise(entry); windowSave(); windowSchedule();
 }
-function orbitCreate(key, node, title, relative) {
-  const handle = document.createElement('div');
-  handle.className = 'soap-orbit-handle';
-  handle.dataset.soapInjected = 'true';
-  handle.textContent = title;
-  handle.tabIndex = 0;
-  handle.setAttribute('role', 'button');
-  handle.setAttribute('aria-label', `${title}. Перетащи или используй стрелки. Shift — шаг 20 пикселей.`);
-  document.body.append(handle);
-  node.dataset.soapWindow = key;
-  const entry = { key, node, handle, relative, drag: null };
-  orbitWindows.set(key, entry);
-  orbitResize?.observe(node);
-  const saved = record(orbitPositions[key]);
-  if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) orbitPosition(entry, saved);
-  handle.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
-    event.preventDefault(); event.stopPropagation();
-    orbitRaise(entry);
-    const rect = node.getBoundingClientRect();
-    entry.drag = { id: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top };
-    handle.setPointerCapture(event.pointerId);
+function windowHide(entry, hidden = true) {
+  windowState(entry).hidden = hidden; windowRender(entry); windowRenderDock(); windowSave(); windowSchedule();
+  if (!hidden) { windowRaise(entry); entry.chrome.querySelector('.soap-window-drag').focus({preventScroll:true}); }
+}
+function windowCreate(definition, node) {
+  const [key,,title,relative,minWidth] = definition;
+  const chrome = windowMakeChrome(document, title), resize = document.createElement('div');
+  resize.className = 'soap-window-resize'; resize.dataset.soapInjected = 'true'; resize.tabIndex = 0;
+  resize.setAttribute('role', 'separator'); resize.setAttribute('aria-label', relative ? 'Изменить ширину ленты' : `Изменить размер: ${title}`);
+  resize.setAttribute('aria-orientation','vertical'); resize.title = relative ? 'Ширина ленты · стрелки ← →' : 'Потяни, чтобы изменить размер · стрелки';
+  node.querySelectorAll(':scope > .soap-window-chrome, :scope > .soap-window-resize').forEach(n => n.remove());
+  node.prepend(chrome); node.append(resize); node.dataset.soapWindow = key;
+  const entry = {key,node,chrome,resize,title,relative:!!relative,minWidth,gesture:null,maxPoint:null}; windowEntries.set(key,entry);
+  node.style.setProperty('--soap-float-delay', `${-windowEntries.size * 0.8}s`);
+  const drag = chrome.querySelector('.soap-window-drag');
+  const down = (event, sizing) => {
+    const state = windowState(entry);
+    if (event.button !== 0 || state.pinned || state.maximized || state.hidden) return;
+    event.preventDefault(); event.stopPropagation(); node.setAttribute('data-soap-interacting','');
+    windowRaise(entry); const rect = node.getBoundingClientRect();
+    entry.gesture = {id:event.pointerId,kind:sizing?'resize':'move', x:event.clientX, y:event.clientY,
+      left:rect.left, top:rect.top, width:rect.width, height:rect.height};
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
+  };
+  chrome.addEventListener('pointerdown', e => { if (!e.target.closest('button')) down(e,false); });
+  resize.addEventListener('pointerdown', e => down(e,true));
+  chrome.addEventListener('dblclick', e => { if (!e.target.closest('button') && !windowState(entry).pinned) windowMaximize(entry); });
+  chrome.addEventListener('click', e => {
+    const action = e.target.closest('[data-window-action]')?.dataset.windowAction;
+    e.preventDefault(); e.stopPropagation(); if (!action) return;
+    if (action === 'pin') { windowState(entry).pinned = !windowState(entry).pinned; windowRender(entry); windowSave(); }
+    if (action === 'minimize') windowHide(entry);
+    if (action === 'maximize') windowMaximize(entry);
   });
-  handle.addEventListener('keydown', event => {
-    const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-    if (!delta) return;
-    event.preventDefault();
-    const rect = node.getBoundingClientRect(), step = event.shiftKey ? 20 : 5;
-    orbitRaise(entry); orbitPlace(entry, rect.left + delta[0] * step, rect.top + delta[1] * step); orbitSave();
-  });
+  const keyboard = (event, sizing) => {
+    const d = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+    if (!d || windowState(entry).pinned || windowState(entry).maximized || event.target.closest('button')) return;
+    event.preventDefault(); node.setAttribute('data-soap-interacting','');
+    const r = node.getBoundingClientRect(), step = event.shiftKey ? 20 : 5;
+    if (sizing) windowSize(entry,r.width+d[0]*step,r.height+d[1]*step);
+    else windowPlace(entry,r.left+d[0]*step,r.top+d[1]*step);
+    node.removeAttribute('data-soap-interacting'); windowRaise(entry); windowSave();
+  };
+  drag.addEventListener('keydown', e => keyboard(e,false)); resize.addEventListener('keydown',e=>keyboard(e,true));
+  entry.focus = e => { if (e.target.closest('[data-soap-window]') === node && !windowState(entry).hidden) windowRaise(entry); };
+  node.addEventListener('pointerdown',entry.focus);
+  windowResizeObserver?.observe(node);
+  if (windowState(entry).maximized) windowMaximize(entry,true); else windowRender(entry);
+  const r=node.getBoundingClientRect();
+  if (!entry.relative && !windowState(entry).hidden && (r.left<8||r.right>innerWidth-8||r.top>innerHeight-42)) windowPlace(entry,r.left,r.top);
 }
-function orbitRemove(entry) {
-  orbitResize?.unobserve(entry.node);
-  entry.handle.remove(); delete entry.node.dataset.soapWindow;
-  for (const name of ['--soap-win-x', '--soap-win-y', '--soap-win-z']) entry.node.style.removeProperty(name);
-  orbitWindows.delete(entry.key);
+function windowSize(entry, width, height) {
+  const rect = entry.node.getBoundingClientRect(), state = windowState(entry);
+  state.width = Math.round(Math.max(Math.min(entry.minWidth,innerWidth-24),Math.min(width, innerWidth - Math.max(8,rect.left) - 8)));
+  if (!entry.relative) state.height = Math.round(Math.max(100,Math.min(height,innerHeight-Math.max(8,rect.top)-12)));
+  windowRender(entry); windowSchedule();
 }
-function orbitReset() {
-  orbitPositions = {}; orbitSave();
-  for (const entry of orbitWindows.values()) for (const name of ['--soap-win-x','--soap-win-y']) entry.node.style.removeProperty(name);
-  orbitSchedule();
+function windowRemove(entry) {
+  windowResizeObserver?.unobserve(entry.node); entry.node.removeEventListener('pointerdown',entry.focus);
+  entry.chrome.remove(); entry.resize.remove();
+  for (const attr of ['data-soap-window','data-soap-pinned','data-soap-hidden','data-soap-maximized','data-soap-sized','data-soap-interacting']) entry.node.removeAttribute(attr);
+  for (const name of ['--soap-win-x','--soap-win-y','--soap-win-w','--soap-win-h','--soap-win-z','--soap-float-delay']) entry.node.style.removeProperty(name);
+  windowEntries.delete(entry.key);
 }
-function orbitSync() {
+function windowReset() {
+  windowStates = {}; windowSave();
+  for (const entry of windowEntries.values()) { entry.maxPoint=null; windowRender(entry); }
+  scrollTo({top:0,behavior:'instant'}); windowRenderDock(); windowSchedule();
+}
+function windowRenderDock() {
+  if (!windowDock) return;
+  const signature=[...windowEntries.values()].map(e=>`${e.key}:${!!windowState(e).hidden}`).join('|');
+  if (windowDock.dataset.signature===signature) return;
+  windowDock.dataset.signature=signature; windowDock.replaceChildren();
+  for (const entry of windowEntries.values()) if (windowState(entry).hidden) {
+    const b = document.createElement('button'); b.type='button'; b.textContent = entry.title; b.title=`Восстановить: ${entry.title}`;
+    b.setAttribute('aria-label',b.title); b.onclick=()=>{const current=windowEntries.get(entry.key);if(current)windowHide(current,false);}; windowDock.append(b);
+  }
+  const reset = document.createElement('button'); reset.type='button'; reset.textContent='Вернуть окна'; reset.onclick=windowReset; windowDock.append(reset);
+}
+function windowLayout() {
+  const composer = windowEntries.get('composer'), home = document.querySelector('.aero-home');
+  if (home) {
+    const height = composer && !windowState(composer).hidden ? composer.node.offsetHeight : 0;
+    const next = `${height}px`;
+    if (home.style.getPropertyValue('--soap-composer-height') !== next) home.style.setProperty('--soap-composer-height',next);
+  }
+}
+function windowSchedule() { if (!windowFrame && !suspended) windowFrame=requestAnimationFrame(()=>{windowFrame=0;windowLayout();}); }
+const windowResizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(windowSchedule) : null;
+function windowSync() {
   if (!document.body) return;
-  const enabled = currentTheme().enabled && currentTheme().windows.enabled && innerWidth > 1100 && !visible;
-  document.documentElement.toggleAttribute('data-soap-windows', enabled);
+  const enabled = windowRequested() && innerWidth > 1100 && !visible;
+  document.documentElement.toggleAttribute('data-soap-windows',enabled);
+  document.documentElement.toggleAttribute('data-soap-motion-off',!currentTheme().windows.motion);
   if (!enabled) {
-    for (const entry of [...orbitWindows.values()]) orbitRemove(entry);
-    orbitTools?.remove(); orbitTools = null;
-    return;
+    for (const entry of [...windowEntries.values()]) windowRemove(entry);
+    windowDock?.remove(); windowDock=null;
+    document.querySelector('.aero-home')?.style.removeProperty('--soap-composer-height'); return;
   }
-  for (const [key, selector, title, relative] of orbitDefinitions) {
-    const node = document.querySelector(selector), existing = orbitWindows.get(key);
-    if (existing && existing.node !== node) orbitRemove(existing);
-    if (node && !orbitWindows.has(key)) orbitCreate(key, node, title, relative);
-  }
-  if (!orbitTools) {
-    orbitTools = document.createElement('div'); orbitTools.className = 'soap-orbit-tools'; orbitTools.dataset.soapInjected = 'true';
-    const reset = document.createElement('button'); reset.textContent = 'Вернуть окна'; reset.onclick = orbitReset;
-    orbitTools.append(reset); document.body.append(orbitTools);
-  }
-  for (const entry of orbitWindows.values()) {
-    const rect = entry.node.getBoundingClientRect();
-    if (rect.left < 8 || rect.right > innerWidth - 8 || (!entry.relative && rect.top > innerHeight - 38)) orbitPlace(entry, rect.left, entry.relative ? rect.top : Math.max(8, rect.top));
-  }
-  orbitLayout();
-}
-function orbitLayout() {
-  const composer = orbitWindows.get('composer')?.node;
-  const home = document.querySelector('.aero-home');
-  if (home) home.style.setProperty('--soap-composer-height', composer ? `${composer.offsetHeight}px` : '0px');
-  for (const entry of orbitWindows.values()) {
-    const rect = entry.node.getBoundingClientRect();
-    const shown = rect.width > 0 && rect.height > 0 && rect.top < innerHeight && rect.top + 30 > 0;
-    entry.handle.hidden = !shown;
-    entry.handle.style.display = shown ? 'flex' : 'none';
-    if (!shown) continue;
-    const z = Number(entry.node.style.getPropertyValue('--soap-win-z')) || 20;
-    Object.assign(entry.handle.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, zIndex: String(z + 1) });
-  }
-}
-function orbitSchedule() {
-  if (!orbitFrame) orbitFrame = requestAnimationFrame(() => { orbitFrame = 0; orbitLayout(); });
-}
-// Track the gesture on the window too: pointer capture can be lost when
-// the site's React/layout update changes the active surface during a drag.
-window.addEventListener('pointermove', event => {
-  for (const entry of orbitWindows.values()) {
-    const drag = entry.drag;
-    if (drag && drag.id === event.pointerId) orbitPlace(entry, event.clientX - drag.x, event.clientY - drag.y);
-  }
-}, { capture: true });
-function orbitFinishDrag(event) {
-  for (const entry of orbitWindows.values()) {
-    if (entry.drag && (!event || event.type === 'blur' || entry.drag.id === event.pointerId)) {
-      entry.drag = null; orbitSave();
+  for (const def of windowDefinitions) {
+    const node=document.querySelector(def[1]), entry=windowEntries.get(def[0]);
+    if (entry && entry.node !== node) windowRemove(entry);
+    if (node && !windowEntries.has(def[0])) windowCreate(def,node);
+    else if (node) {
+      const current=windowEntries.get(def[0]);
+      if (current.chrome.parentNode!==node) node.prepend(current.chrome);
+      if (current.resize.parentNode!==node) node.append(current.resize);
     }
   }
+  if (!windowDock) { windowDock=document.createElement('div'); windowDock.className='soap-window-dock'; windowDock.dataset.soapInjected='true'; windowDock.setAttribute('aria-label','Свёрнутые окна');document.body.append(windowDock); }
+  windowRenderDock(); windowLayout();
 }
-window.addEventListener('pointerup', orbitFinishDrag, { capture: true });
-window.addEventListener('pointercancel', orbitFinishDrag, { capture: true });
-window.addEventListener('blur', orbitFinishDrag);
-window.addEventListener('scroll', orbitSchedule, { passive: true, capture: true });
-window.addEventListener('resize', () => {
-  orbitSync();
-  for (const entry of orbitWindows.values()) {
-    const rect = entry.node.getBoundingClientRect();
-    if (!entry.relative && (rect.left < 8 || rect.right > innerWidth - 8 || rect.top > innerHeight - 38)) orbitPlace(entry, rect.left, rect.top);
+window.addEventListener('pointermove',event=>{
+  for (const entry of windowEntries.values()) {
+    const g=entry.gesture; if (!g || g.id!==event.pointerId) continue;
+    if (g.kind==='resize') windowSize(entry,g.width+event.clientX-g.x,g.height+event.clientY-g.y);
+    else windowPlace(entry,g.left+event.clientX-g.x,g.top+event.clientY-g.y);
+  }
+},{capture:true});
+function windowFinish(event) {
+  for (const entry of windowEntries.values()) if (entry.gesture && (!event || event.type==='blur' || event.pointerId===entry.gesture.id)) {
+    entry.gesture=null; entry.node.removeAttribute('data-soap-interacting'); windowSave();
+  }
+}
+window.addEventListener('pointerup',windowFinish,{capture:true}); window.addEventListener('pointercancel',windowFinish,{capture:true}); window.addEventListener('blur',windowFinish);
+window.addEventListener('resize',()=>{
+  windowSync();
+  for (const entry of windowEntries.values()) {
+    const state=windowState(entry); if (state.hidden) continue;
+    if (state.maximized) { windowMaximize(entry,true); continue; }
+    const r=entry.node.getBoundingClientRect();
+    if (state.width && state.width>innerWidth-16) state.width=innerWidth-16;
+    if (!entry.relative && (r.left<8||r.right>innerWidth-8||r.top>innerHeight-42)) windowPlace(entry,r.left,r.top);
+    windowRender(entry);
   }
 });
 
-if (typeof GM_registerMenuCommand === 'function') { GM_registerMenuCommand('Восстановить тему до Nothl Orbit', async () => { const previous = load('soap.orbit.previous-theme', null); if (previous) { saved = normalizeTheme(previous); draft = cloneTheme(saved); await persist(SETTINGS_KEY, saved); if (shadow) render(); applyCurrent(); } }); GM_registerMenuCommand('Вернуть окна Nothl Orbit', orbitReset); GM_registerMenuCommand('Открыть Soap', () => openEditor()); GM_registerMenuCommand('Отключить стили Soap', emergencyOff); }
+if (typeof GM_registerMenuCommand === 'function') { GM_registerMenuCommand('Вернуть окна', windowReset); GM_registerMenuCommand('Открыть Soap', () => openEditor()); GM_registerMenuCommand('Отключить стили Soap', emergencyOff); }
 window.addEventListener('popstate', scheduleIntegration);
 window.addEventListener('keydown', event => { if (event.altKey && event.shiftKey && event.code === 'KeyS' && !event.repeat) { event.preventDefault(); if (visible) peek(); else openEditor(); } });
 document.addEventListener('click', event => { if (event.target.closest?.('a[href]')) scheduleIntegration(); }, true);
 window.addEventListener('beforeunload', event => { if (editing && dirty()) { event.preventDefault(); event.returnValue = ''; } });
 window.addEventListener('pagehide', () => {
   suspended = true;
-  if (orbitFrame) cancelAnimationFrame(orbitFrame); orbitFrame = 0;
+  windowFinish();
+  if (windowFrame) cancelAnimationFrame(windowFrame); windowFrame = 0;
   for (const observer of navObservers.values()) observer.disconnect(); navObservers.clear();
   for (const observer of appearanceObservers.values()) observer.disconnect(); appearanceObservers.clear();
   headObserver?.disconnect(); bodyObserver?.disconnect(); resizeObserver?.disconnect(); headObserver = null; bodyObserver = null;
